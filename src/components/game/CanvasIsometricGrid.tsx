@@ -3716,38 +3716,47 @@ export function CanvasIsometricGrid({ overlayMode, selectedTile, setSelectedTile
     }
   }, [isDragging, showsDragGrid, dragStartTile, placeAtTile, selectedTool, dragEndTile, checkAndDiscoverCities, findBuildingOrigin, setSelectedTile, isPanning]);
   
-  const handleWheel = useCallback((e: React.WheelEvent) => {
+  const handleWheel = useCallback((e: WheelEvent) => {
     e.preventDefault();
-    
+
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    
+
     // Mouse position relative to canvas (in screen pixels)
     const mouseX = e.clientX - rect.left;
     const mouseY = e.clientY - rect.top;
-    
+
     // Calculate new zoom
     const zoomDelta = e.deltaY > 0 ? -0.05 : 0.05;
     const newZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom + zoomDelta));
-    
+
     if (newZoom === zoom) return;
-    
+
     // World position under the mouse before zoom
     // screen = world * zoom + offset → world = (screen - offset) / zoom
     const worldX = (mouseX - offset.x) / zoom;
     const worldY = (mouseY - offset.y) / zoom;
-    
+
     // After zoom, keep the same world position under the mouse
     // mouseX = worldX * newZoom + newOffset.x → newOffset.x = mouseX - worldX * newZoom
     const newOffsetX = mouseX - worldX * newZoom;
     const newOffsetY = mouseY - worldY * newZoom;
-    
+
     // Clamp to map bounds
     const clampedOffset = clampOffset({ x: newOffsetX, y: newOffsetY }, newZoom);
-    
+
     setOffset(clampedOffset);
     setZoom(newZoom);
   }, [zoom, offset, clampOffset]);
+
+  // Use non-passive wheel listener to prevent browser zoom on trackpad pinch
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    return () => container.removeEventListener('wheel', handleWheel);
+  }, [handleWheel]);
 
   // Touch handlers for mobile
   const getTouchDistance = useCallback((touch1: React.Touch, touch2: React.Touch) => {
@@ -3895,7 +3904,6 @@ export function CanvasIsometricGrid({ overlayMode, selectedTile, setSelectedTile
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
-      onWheel={handleWheel}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
